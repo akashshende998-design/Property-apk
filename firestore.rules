@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidPropertyListing(data) {
+      return data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.propertyType in ['HOUSE', 'APARTMENT', 'VILLA', 'LAND', 'COMMERCIAL'] &&
+             data.price is int && data.price > 0 && data.price <= 1000000000000 &&
+             data.areaSqFt is int && data.areaSqFt > 0 && data.areaSqFt <= 10000000 &&
+             data.bedrooms is int && data.bedrooms >= 0 && data.bedrooms <= 50 &&
+             data.bathrooms is int && data.bathrooms >= 0 && data.bathrooms <= 50 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+             data.locality is string && data.locality.size() >= 2 && data.locality.size() <= 100 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.imageKey in ['HOUSE', 'APARTMENT', 'VILLA', 'LAND'] &&
+             data.listingStatus in ['ACTIVE', 'IN_DEAL', 'SOLD'] &&
+             data.visibility in ['PUBLIC', 'PRIVATE'];
+    }
+
+    function isValidPropertyDeal(data) {
+      return isValidId(data.propertyId) &&
+             data.propertyTitle is string && data.propertyTitle.size() >= 1 && data.propertyTitle.size() <= 100 &&
+             data.propertyCity is string && data.propertyCity.size() >= 1 && data.propertyCity.size() <= 60 &&
+             data.propertyImageKey in ['HOUSE', 'APARTMENT', 'VILLA', 'LAND'] &&
+             data.askingPrice is int && data.askingPrice > 0 && data.askingPrice <= 1000000000000 &&
+             data.offerPrice is int && data.offerPrice > 0 && data.offerPrice <= 1000000000000 &&
+             data.buyerId is string && data.buyerId.size() >= 1 && data.buyerId.size() <= 128 &&
+             data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80 &&
+             data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80 &&
+             data.buyerId != data.sellerId &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.buyerId in data.participantUids &&
+             data.sellerId in data.participantUids &&
+             data.note is string && data.note.size() <= 500 &&
+             data.dealStatus in ['PENDING', 'ACCEPTED', 'DECLINED', 'COMPLETED', 'WITHDRAWN'];
+    }
+
+    match /properties/{propertyId} {
+      allow get: if isSignedIn() &&
+                    isValidId(propertyId) &&
+                    (existing().sellerId == request.auth.uid || existing().visibility == 'PUBLIC');
+
+      allow list: if isSignedIn() &&
+                     (existing().sellerId == request.auth.uid || existing().visibility == 'PUBLIC');
+
+      allow create: if isSignedIn() &&
+                       isValidId(propertyId) &&
+                       incoming().sellerId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'sellerId', 'sellerName', 'title', 'propertyType', 'price', 'areaSqFt',
+                         'bedrooms', 'bathrooms', 'city', 'locality', 'description', 'imageKey',
+                         'listingStatus', 'visibility', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'sellerId', 'sellerName', 'title', 'propertyType', 'price', 'areaSqFt',
+                         'bedrooms', 'bathrooms', 'city', 'locality', 'description', 'imageKey',
+                         'listingStatus', 'visibility', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().listingStatus == 'ACTIVE' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidPropertyListing(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(propertyId) &&
+                       isValidPropertyListing(incoming()) &&
+                       existing().sellerId == request.auth.uid &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().listingStatus != 'SOLD' &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'propertyType', 'price', 'areaSqFt', 'bedrooms', 'bathrooms',
+                           'city', 'locality', 'description', 'imageKey', 'visibility', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['listingStatus', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(propertyId) &&
+                       existing().sellerId == request.auth.uid &&
+                       existing().listingStatus != 'SOLD';
+    }
+
+    match /deals/{dealId} {
+      allow get: if isSignedIn() &&
+                    isValidId(dealId) &&
+                    (request.auth.uid in existing().participantUids);
+
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in existing().participantUids ||
+                      existing().buyerId == request.auth.uid ||
+                      existing().sellerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(dealId) &&
+                       incoming().buyerId == request.auth.uid &&
+                       incoming().dealStatus == 'PENDING' &&
+                       incoming().keys().hasAll([
+                         'propertyId', 'propertyTitle', 'propertyCity', 'propertyImageKey',
+                         'askingPrice', 'offerPrice', 'buyerId', 'buyerName', 'sellerId',
+                         'sellerName', 'participantUids', 'note', 'dealStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'propertyId', 'propertyTitle', 'propertyCity', 'propertyImageKey',
+                         'askingPrice', 'offerPrice', 'buyerId', 'buyerName', 'sellerId',
+                         'sellerName', 'participantUids', 'note', 'dealStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidPropertyDeal(incoming()) &&
+                       exists(/databases/$(database)/documents/properties/$(incoming().propertyId)) &&
+                       get(/databases/$(database)/documents/properties/$(incoming().propertyId)).data.sellerId == incoming().sellerId &&
+                       get(/databases/$(database)/documents/properties/$(incoming().propertyId)).data.listingStatus != 'SOLD';
+
+      allow update: if isSignedIn() &&
+                       isValidId(dealId) &&
+                       isValidPropertyDeal(incoming()) &&
+                       !(existing().dealStatus in ['DECLINED', 'COMPLETED', 'WITHDRAWN']) &&
+                       incoming().propertyId == existing().propertyId &&
+                       incoming().buyerId == existing().buyerId &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().askingPrice == existing().askingPrice &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         (
+                           existing().buyerId == request.auth.uid &&
+                           existing().dealStatus == 'PENDING' &&
+                           incoming().dealStatus == 'PENDING' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['offerPrice', 'note', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().buyerId == request.auth.uid &&
+                           existing().dealStatus == 'PENDING' &&
+                           incoming().dealStatus == 'WITHDRAWN' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['dealStatus', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().sellerId == request.auth.uid &&
+                           existing().dealStatus == 'PENDING' &&
+                           incoming().dealStatus in ['ACCEPTED', 'DECLINED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['dealStatus', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().sellerId == request.auth.uid &&
+                           existing().dealStatus == 'ACCEPTED' &&
+                           incoming().dealStatus == 'COMPLETED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['dealStatus', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    match /users/{userId}/saved/{propertyId} {
+      allow get, list, delete: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(propertyId) &&
+                       incoming().keys().hasAll(['propertyId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['propertyId', 'createdAt']) &&
+                       incoming().propertyId == propertyId &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+      allow update: if false;
+    }
+  }
+}

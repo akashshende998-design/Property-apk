@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "PropertyListing": {
+      "title": "PropertyListing",
+      "description": "A property listed for sale on the PropDeal marketplace.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "description": "Firebase Auth UID of the property seller." },
+        "sellerName": { "type": "string", "description": "Display name of the seller." },
+        "title": { "type": "string", "description": "Headline title of the property listing." },
+        "propertyType": {
+          "type": "string",
+          "enum": ["HOUSE", "APARTMENT", "VILLA", "LAND", "COMMERCIAL"],
+          "description": "Category of the property."
+        },
+        "price": { "type": "integer", "description": "Asking price in whole currency units." },
+        "areaSqFt": { "type": "integer", "description": "Total property area in square feet." },
+        "bedrooms": { "type": "integer", "description": "Number of bedrooms (0 for land/commercial)." },
+        "bathrooms": { "type": "integer", "description": "Number of bathrooms (0 for land)." },
+        "city": { "type": "string", "description": "City where the property is located." },
+        "locality": { "type": "string", "description": "Neighborhood or locality name." },
+        "description": { "type": "string", "description": "Detailed property description." },
+        "imageKey": {
+          "type": "string",
+          "enum": ["HOUSE", "APARTMENT", "VILLA", "LAND"],
+          "description": "Bundled visual showcase key for the property."
+        },
+        "listingStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "IN_DEAL", "SOLD"],
+          "description": "Current marketplace status of the listing."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC", "PRIVATE"],
+          "description": "Whether the listing is visible in public marketplace browsing."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last update timestamp." }
+      },
+      "required": [
+        "sellerId", "sellerName", "title", "propertyType", "price", "areaSqFt",
+        "bedrooms", "bathrooms", "city", "locality", "description", "imageKey",
+        "listingStatus", "visibility", "createdAt", "updatedAt"
+      ]
+    },
+    "PropertyDeal": {
+      "title": "PropertyDeal",
+      "description": "An offer and deal negotiation record between a buyer and a seller.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "description": "Referenced PropertyListing document ID." },
+        "propertyTitle": { "type": "string", "description": "Snapshot of property title." },
+        "propertyCity": { "type": "string", "description": "Snapshot of property city." },
+        "propertyImageKey": {
+          "type": "string",
+          "enum": ["HOUSE", "APARTMENT", "VILLA", "LAND"],
+          "description": "Snapshot of property visual key."
+        },
+        "askingPrice": { "type": "integer", "description": "Original asking price of the property." },
+        "offerPrice": { "type": "integer", "description": "Buyer's offered deal amount." },
+        "buyerId": { "type": "string", "description": "Firebase Auth UID of the buyer." },
+        "buyerName": { "type": "string", "description": "Display name of the buyer." },
+        "sellerId": { "type": "string", "description": "Firebase Auth UID of the seller." },
+        "sellerName": { "type": "string", "description": "Display name of the seller." },
+        "participantUids": { "type": "array", "description": "Array containing buyerId and sellerId." },
+        "note": { "type": "string", "description": "Optional offer note or terms from buyer." },
+        "dealStatus": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "DECLINED", "COMPLETED", "WITHDRAWN"],
+          "description": "Current lifecycle status of the deal."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last update timestamp." }
+      },
+      "required": [
+        "propertyId", "propertyTitle", "propertyCity", "propertyImageKey",
+        "askingPrice", "offerPrice", "buyerId", "buyerName", "sellerId",
+        "sellerName", "participantUids", "note", "dealStatus", "createdAt", "updatedAt"
+      ]
+    },
+    "SavedProperty": {
+      "title": "SavedProperty",
+      "description": "A user's bookmarked property listing reference.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "description": "Saved PropertyListing document ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." }
+      },
+      "required": ["propertyId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/PropertyListing" },
+      "description": "Marketplace property listings."
+    },
+    "/deals/{dealId}": {
+      "schema": { "$ref": "#/entities/PropertyDeal" },
+      "description": "Buyer-seller property offers and deals."
+    },
+    "/users/{userId}/saved/{propertyId}": {
+      "schema": { "$ref": "#/entities/SavedProperty" },
+      "description": "User's saved/bookmarked properties."
+    }
+  }
+}

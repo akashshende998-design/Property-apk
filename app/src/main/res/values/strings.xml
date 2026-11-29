@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">PropDeal</string>
+    <string name="sign_in_tagline">Buy, Sell &amp; Close Property Deals</string>
+    <string name="sign_in_subtitle">List properties in seconds, browse verified market listings, and negotiate deals directly in real time.</string>
+    <string name="sign_in_google_cta">Sign in with Google</string>
+    <string name="tab_buy">Buy</string>
+    <string name="tab_sell">Sell</string>
+    <string name="tab_list">List</string>
+    <string name="tab_deals">Deals</string>
+    <string name="search_properties_hint">Search by title, city, or locality…</string>
+    <string name="empty_buy_title">No Properties Match Yet</string>
+    <string name="empty_buy_subtitle">Be the first to list a property or clear your search filters.</string>
+    <string name="empty_sell_title">No Listings Posted</string>
+    <string name="empty_sell_subtitle">Tap List Property to publish your home, apartment, villa, or land.</string>
+    <string name="empty_deals_title">No Active Deals</string>
+    <string name="empty_deals_subtitle">Send an offer on any property in Buy, or wait for buyer offers on your listings.</string>
+    <string name="sign_out_label">Sign out</string>
+    <string name="list_property_header">List Your Property</string>
+    <string name="edit_property_header">Edit Property Listing</string>
+    <string name="make_offer_cta">Make an Offer</string>
+    <string name="publish_listing_cta">Publish Property</string>
+    <string name="save_changes_cta">Save Changes</string>
+</resources>
